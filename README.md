@@ -1,50 +1,43 @@
-# WindowsFormsApp1(1)
-# 📡 C# WinForms TCP Socket 通信工具
+# 🖥️ TLV-TcpServer — 支持多会话路由与死链自动回收的 C# TCP 通信服务端
 
+[![C#](https://img.shields.io/badge/Language-C%23%20WinForms-512BD4?style=flat-square&logo=dotnet)](https://github.com/WorldPeace2026/Socket1_Server_Base_demo_Begin_Program)
+[![Architecture](https://img.shields.io/badge/Architecture-Multi--Client%20Session%20Pool-0A66C2?style=flat-square)](https://github.com/WorldPeace2026/Socket1_Server_Base_demo_Begin_Program)
+[![Companion](https://img.shields.io/badge/Companion%20Client-TLV--TcpCLient-2EA44F?style=flat-square)](https://github.com/WorldPeace2026/TLV-TcpCLient)
 
-这是一个基于 C# WinForms 开发的 TCP Socket 通信项目，包含了完整的**服务端（Server）**和**客户端（Client）**。项目实现了自定义的应用层通信协议，完美解决了 TCP 通信中常见的“粘包”和“半包”问题，并内置了心跳保活机制。
-
-## ✨ 核心功能
-
-### 服务端 (Server)
-* **多客户端并发管理**：支持多个客户端同时接入，使用字典进行会话管理。
-* **死链清理（Reaper Timer）**：后台定时巡视，自动踢出超时未发送心跳包的断线客户端。
-* **消息广播与单发**：支持向指定的客户端 IP 发送文本消息。
-* **文件下发**：支持选中本地文件并将其发送给指定客户端。
-* **震动提醒**：支持向客户端发送窗口震动指令（类似于 QQ 抖动）。
-
-### 客户端 (Client)
-* **异步连接**：使用 `TcpClient` 实现非阻塞式的服务器连接。
-* **自动心跳**：内置定时器，每隔 3 秒自动向服务器发送 `0x99` 心跳包维持连接。
-* **文件自动接收**：识别到文件数据包后，自动以时间戳命名并保存至本地。
-* **断线保护**：遇到异常或解析失败时，能安全地清理流和断开连接。
+本项目是基于 **C# WinForms** 开发的 **多客户端并发 TCP 通信服务端**，与配套客户端 [TLV-TcpCLient](https://github.com/WorldPeace2026/TLV-TcpCLient) 采用统一的 **`1B Type + 4B Length + N Bytes Payload`** 二进制 TLV 帧协议，实现了会话字典管理、粘包/半包循环拆帧、定向消息与文件下发，以及基于心跳超时的死链自动清理（Reaper Timer）。
 
 ---
 
-## 🛠️ 技术细节与通信协议
+## ✨ 服务端核心能力
 
-为了保证数据的完整性，本项目采用 **`包头(1 Byte) + 长度(4 Bytes) + 负载数据(N Bytes)`** 的结构来封装数据帧。
-
-| 数据段 | 字节数 | 说明 |
-| :--- | :--- | :--- |
-| **Head (包头)** | 1 Byte | 用于区分数据类型（见下文指令集） |
-| **Length (长度)** | 4 Bytes | 记录 Payload 的字节长度（由 `BitConverter` 转换） |
-| **Payload (负载)** | N Bytes | 实际的文本（GBK编码）或文件二进制数据 |
-
-**常用指令集（包头 Head）：**
-* `0x01`：文本消息
-* `0x02`：文件传输数据
-* `0x99`：心跳包监测
+- **多客户端并发会话池**：维护客户端端点（`IP:Port`）到活动连接会话与最后活跃时间戳的字典映射，实时刷新在线终端列表。
+- **后台死链巡检与回收（Reaper Timer）**：定时扫描所有在线会话的最后心跳时间（监听客户端 `0x99` 心跳帧），自动剔除拔网线、进程强退等异常断连死链并释放 Socket 句柄资源。
+- **TLV 二进制帧封装与拆包**：严格按照 5 字节定长帧头切片还原应用层数据包，彻底消除高并发场景下的 TCP 粘包与半包截断问题。
+- **定向单播、文件下发与交互指令**：支持向指定在线客户端发送文本消息（`0x01`）、读取本地大文件封装二进制帧下发（`0x02`）及远程窗口提醒指令。
 
 ---
 
-## 🚀 快速开始
+## 📐 协议帧结构
 
-### 1. 运行环境
-* Visual Studio 2019 或更高版本
-* .NET Framework / .NET Core (根据你的编译环境而定)
+```text
++---------------+-----------------------+----------------------------------+
+|  Head (1 Byte)|   Length (4 Bytes)    |        Payload (N Bytes)         |
+|  0x01 / 0x02  |  Int32 Little-Endian  |  GBK Text or Binary File Stream  |
++---------------+-----------------------+----------------------------------+
+```
 
-### 2. 启动步骤
-1. 克隆本项目到本地：
+- **`0x01`**：文本消息帧
+- **`0x02`**：文件二进制载荷帧
+- **`0x99`**：客户端 3 秒周期心跳保活帧（服务端收到后刷新该会话 `LastActiveTime`）
+
+---
+
+## 🚀 编译与联调
+
+1. 克隆本仓库与配套客户端：
    ```bash
-   git clone [https://github.com/你的用户名/你的仓库名.git](https://github.com/你的用户名/你的仓库名.git)
+   git clone https://github.com/WorldPeace2026/Socket1_Server_Base_demo_Begin_Program.git
+   git clone https://github.com/WorldPeace2026/TLV-TcpCLient.git
+   ```
+2. 使用 **Visual Studio 2019 / 2022** 打开 `WindowsFormsApp1.sln` 并启动服务端监听。
+3. 启动一个或多个 `TLV-TcpCLient` 客户端接入服务端，即可进行多客户端并发通信、断网死链回收与 Wireshark 抓包校验。
