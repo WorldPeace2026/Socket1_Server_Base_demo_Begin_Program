@@ -1,43 +1,22 @@
-# 🖥️ TLV-TcpServer — 支持多会话路由与死链自动回收的 C# TCP 通信服务端
+# 🖥️ TLV-TcpServer — 多客户端在线管理与断线自动清理的 C# 服务端
 
-[![C#](https://img.shields.io/badge/Language-C%23%20WinForms-512BD4?style=flat-square&logo=dotnet)](https://github.com/WorldPeace2026/Socket1_Server_Base_demo_Begin_Program)
-[![Architecture](https://img.shields.io/badge/Architecture-Multi--Client%20Session%20Pool-0A66C2?style=flat-square)](https://github.com/WorldPeace2026/Socket1_Server_Base_demo_Begin_Program)
-[![Companion](https://img.shields.io/badge/Companion%20Client-TLV--TcpCLient-2EA44F?style=flat-square)](https://github.com/WorldPeace2026/TLV-TcpCLient)
+> 📂 **所属分类**：`【分类二：工业协议与网络底层通信】` · [⬅️ 返回作品集总导览目录](https://github.com/WorldPeace2026)  
+> 🔗 **配套客户端仓库**：[TLV-TcpCLient](https://github.com/WorldPeace2026/TLV-TcpCLient)
 
-本项目是基于 **C# WinForms** 开发的 **多客户端并发 TCP 通信服务端**，与配套客户端 [TLV-TcpCLient](https://github.com/WorldPeace2026/TLV-TcpCLient) 采用统一的 **`1B Type + 4B Length + N Bytes Payload`** 二进制 TLV 帧协议，实现了会话字典管理、粘包/半包循环拆帧、定向消息与文件下发，以及基于心跳超时的死链自动清理（Reaper Timer）。
-
----
-
-## ✨ 服务端核心能力
-
-- **多客户端并发会话池**：维护客户端端点（`IP:Port`）到活动连接会话与最后活跃时间戳的字典映射，实时刷新在线终端列表。
-- **后台死链巡检与回收（Reaper Timer）**：定时扫描所有在线会话的最后心跳时间（监听客户端 `0x99` 心跳帧），自动剔除拔网线、进程强退等异常断连死链并释放 Socket 句柄资源。
-- **TLV 二进制帧封装与拆包**：严格按照 5 字节定长帧头切片还原应用层数据包，彻底消除高并发场景下的 TCP 粘包与半包截断问题。
-- **定向单播、文件下发与交互指令**：支持向指定在线客户端发送文本消息（`0x01`）、读取本地大文件封装二进制帧下发（`0x02`）及远程窗口提醒指令。
+**一句话说明白这是啥**：与 [TLV-TcpCLient](https://github.com/WorldPeace2026/TLV-TcpCLient) 配套使用的 C# WinForms 通信服务端。它可以同时接收多台客户端连进来，在界面上看到谁在线，支持指定某台客户端单独发文字、推送本地文件，还能自动把意外掉线的“僵尸连接”踢掉。
 
 ---
 
-## 📐 协议帧结构
+## 💡 我在里面的角色与解决的问题
 
-```text
-+---------------+-----------------------+----------------------------------+
-|  Head (1 Byte)|   Length (4 Bytes)    |        Payload (N Bytes)         |
-|  0x01 / 0x02  |  Int32 Little-Endian  |  GBK Text or Binary File Stream  |
-+---------------+-----------------------+----------------------------------+
-```
-
-- **`0x01`**：文本消息帧
-- **`0x02`**：文件二进制载荷帧
-- **`0x99`**：客户端 3 秒周期心跳保活帧（服务端收到后刷新该会话 `LastActiveTime`）
+- **我的角色**：**独立开发**（负责多客户端连接池管理、防粘包封包拆包、文件下发与后台死连接巡检逻辑）。
+- **我起到的核心作用**：
+  1. **管好多台客户端，指哪打哪**：每连进来一台客户端，就把它登记到在线列表里并单独开后台线程收数据，服务端可以在列表里挑任意一台设备单独发消息或传文件，互不干扰。
+  2. **自动清理拔网线留下的“假在线”**：如果客户端电脑突然断网或者强行关机，普通 TCP 服务端往往很久都不知道对方已经掉了。我在服务端后台加了个定时巡检器：每次收到客户端发来的心跳包就刷新它的最后活跃时间；一旦发现谁超时太久没动静，就自动关掉它的连接并从在线列表移除，避免长期占着内存不放。
 
 ---
 
-## 🚀 编译与联调
+## 🚀 怎么跑起来
 
-1. 克隆本仓库与配套客户端：
-   ```bash
-   git clone https://github.com/WorldPeace2026/Socket1_Server_Base_demo_Begin_Program.git
-   git clone https://github.com/WorldPeace2026/TLV-TcpCLient.git
-   ```
-2. 使用 **Visual Studio 2019 / 2022** 打开 `WindowsFormsApp1.sln` 并启动服务端监听。
-3. 启动一个或多个 `TLV-TcpCLient` 客户端接入服务端，即可进行多客户端并发通信、断网死链回收与 Wireshark 抓包校验。
+1. 用 **Visual Studio** 打开 `WindowsFormsApp1.sln` 编译运行，点击启动监听。
+2. 打开一个或多个 [TLV-TcpCLient](https://github.com/WorldPeace2026/TLV-TcpCLient) 客户端连上来，就能在服务端界面选中客户端发消息、发文件，或者直接强关客户端观察服务端的自动清理效果。
